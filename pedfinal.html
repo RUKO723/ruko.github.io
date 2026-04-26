@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>App Pedidos Móvil</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: #f0f2f5; }
+        
+        .header { background: #1a73e8; color: white; padding: 15px; text-align: center; position: sticky; top: 0; z-index: 100; }
+        
+        .container { padding: 15px; max-width: 500px; margin: auto; }
+        
+        .card { background: white; padding: 15px; border-radius: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; }
+        input, select { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; }
+        
+        .btn-add { background: #28a745; color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; font-weight: bold; font-size: 16px; }
+        
+        .canasta-preview { border-left: 4px solid #f39c12; background: #fffbe6; padding: 10px; margin: 10px 0; border-radius: 0 8px 8px 0; }
+        
+        .historial-item { background: white; padding: 12px; border-radius: 10px; margin-bottom: 10px; border-left: 5px solid #1a73e8; display: flex; justify-content: space-between; align-items: center; }
+        
+        .total-sticky { position: fixed; bottom: 0; left: 0; right: 0; background: white; padding: 15px; border-top: 2px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+        
+        .btn-factura-sm { background: #6c757d; color: white; border: none; padding: 8px 12px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <strong>SISTEMA DE PEDIDOS LOS SABORES DE RUKO</strong>
+</div>
+
+<div class="container">
+    <div class="card">
+        <label>Nombre del Cliente</label>
+        <input type="text" id="cliente" placeholder="Nombre...">
+
+        <label>Categoría</label>
+        <select id="servicio" onchange="actualizarMenu()">
+            <option value="desayuno">Desayunos</option>
+            <option value="almuerzo">Almuerzos</option>
+        </select>
+
+        <label>Plato</label>
+        <select id="opcionMenu"></select>
+
+        <label>Cantidad</label>
+        <input type="number" id="cantidad" value="1" min="1">
+
+        <button class="btn-add" onclick="agregarALaCanasta()">+ Añadir al Pedido</button>
+        
+        <div id="listaCanasta"></div>
+        
+        <label style="margin-top:15px;">Método de Pago</label>
+        <select id="metodoPago">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Nequi">Nequi</option>
+        </select>
+
+        <button style="background:#1a73e8; color:white; border:none; padding:15px; width:100%; border-radius:8px; font-weight:bold; margin-top:10px;" onclick="finalizarVenta()">REGISTRAR VENTA TOTAL</button>
+    </div>
+
+    <h3 style="padding-left: 10px;">Ventas de hoy</h3>
+    <div id="historialMovil" style="margin-bottom: 80px;">
+        </div>
+</div>
+
+<div class="total-sticky">
+    <span>Total Ventas: <strong id="totalDia">$0.00</strong></span>
+    <button onclick="limpiarTodo()" style="background:none; border:none; color:red; font-size:12px;">Cerrar Caja</button>
+</div>
+
+<script>
+    // (Aquí va la misma lógica de JavaScript del paso anterior, solo cambiando los nombres de los IDs donde se dibuja el historial)
+    // Pero adaptado para crear tarjetas (cards) en lugar de filas de tabla.
+    
+    const opcionesMenu = {
+        desayuno: [{ nombre: "Desayuno Americano", precio: 12.50 }, { nombre: "Desayuno Criollo", precio: 11.00 }],
+        almuerzo: [{ nombre: "Almuerzo Ejecutivo", precio: 15.00 }, { nombre: "Almuerzo Especial", precio: 18.00 }]
+    };
+
+    let canastaActual = [];
+    let ventasRealizadas = JSON.parse(localStorage.getItem('ventasEmpresa')) || [];
+
+    function actualizarMenu() {
+        const cat = document.getElementById('servicio').value;
+        const sel = document.getElementById('opcionMenu');
+        sel.innerHTML = "";
+        opcionesMenu[cat].forEach((item, i) => {
+            sel.innerHTML += `<option value="${i}">${item.nombre} ($${item.precio.toFixed(2)})</option>`;
+        });
+    }
+
+    function agregarALaCanasta() {
+        const cat = document.getElementById('servicio').value;
+        const idx = document.getElementById('opcionMenu').value;
+        const cant = parseInt(document.getElementById('cantidad').value);
+        const plato = opcionesMenu[cat][idx];
+        canastaActual.push({ nombre: plato.nombre, precio: plato.precio, cantidad: cant, subtotal: plato.precio * cant });
+        dibujarCanasta();
+    }
+
+    function dibujarCanasta() {
+        const div = document.getElementById('listaCanasta');
+        div.innerHTML = canastaActual.length === 0 ? "" : "<div class='canasta-preview'><strong>Añadidos:</strong><br>" + canastaActual.map(i => `${i.cantidad}x ${i.nombre}`).join('<br>') + "</div>";
+    }
+
+    function finalizarVenta() {
+        const cliente = document.getElementById('cliente').value;
+        if(!cliente || canastaActual.length === 0) return alert("Faltan datos");
+        const nuevaVenta = { id: Date.now(), cliente, items: [...canastaActual], total: canastaActual.reduce((s, i) => s + i.subtotal, 0), metodo: document.getElementById('metodoPago').value, fecha: new Date().toLocaleTimeString() };
+        ventasRealizadas.push(nuevaVenta);
+        localStorage.setItem('ventasEmpresa', JSON.stringify(ventasRealizadas));
+        canastaActual = [];
+        document.getElementById('cliente').value = "";
+        dibujarCanasta();
+        mostrarHistorial();
+    }
+
+    function mostrarHistorial() {
+        const div = document.getElementById('historialMovil');
+        div.innerHTML = "";
+        let total = 0;
+        ventasRealizadas.forEach(v => {
+            total += v.total;
+            div.innerHTML += `
+                <div class="historial-item">
+                    <div>
+                        <strong>${v.cliente}</strong><br>
+                        <small>${v.items.length} productos - $${v.total.toFixed(2)}</small>
+                    </div>
+                    <button class="btn-factura-sm" onclick="generarFactura(${v.id})">Recibo</button>
+                </div>`;
+        });
+        document.getElementById('totalDia').textContent = `$${total.toFixed(2)}`;
+    }
+
+    function generarFactura(id) {
+        const v = ventasRealizadas.find(x => x.id === id);
+        const win = window.open('', '_blank');
+        win.document.write(`<html><body style="font-family:monospace; padding:20px;"><h2>RECIBO</h2><p>Cliente: ${v.cliente}</p><hr>${v.items.map(i => `<p>${i.cantidad}x ${i.nombre} $${i.subtotal.toFixed(2)}</p>`).join('')}<hr><p>TOTAL: $${v.total.toFixed(2)}</p><button onclick="window.print()">IMPRIMIR</button></body></html>`);
+    }
+
+    function limpiarTodo() { if(confirm("¿Cerrar caja?")) { localStorage.clear(); ventasRealizadas = []; mostrarHistorial(); } }
+
+    actualizarMenu();
+    mostrarHistorial();
+</script>
+</body>
+</html>
